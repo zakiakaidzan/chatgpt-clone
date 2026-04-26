@@ -24,6 +24,83 @@ function saveChats(chats: Chat[]) {
   localStorage.setItem("chats", JSON.stringify(chats));
 }
 
+async function parseSSEStream(
+  response: Response,
+  onContent: (content: string) => void
+): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("No response body");
+
+  const decoder = new TextDecoder();
+  let fullContent = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    const chunk = decoder.decode(value, { stream: true });
+    const lines = chunk.split("\n");
+
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      const data = line.slice(6).trim();
+      if (data === "[DONE]") continue;
+
+      try {
+        const parsed = JSON.parse(data);
+        const delta = parsed.choices?.[0]?.delta?.content;
+        if (delta) {
+          fullContent += delta;
+          onContent(fullContent);
+        }
+      } catch {
+        // skip malformed JSON chunks
+      }
+    }
+  }
+
+  return fullContent;
+}
+
+async function directApiCall(
+  messages: { role: string; content: string }[],
+  onContent: (content: string) => void
+): Promise<string> {
+  const apiKey =
+    process.env.NEXT_PUBLIC_AGENTROUTER_API_KEY || "";
+  const baseUrl =
+    process.env.NEXT_PUBLIC_AGENTROUTER_BASE_URL || "https://agentrouter.org/v1";
+  const model =
+    process.env.NEXT_PUBLIC_AGENTROUTER_MODEL || "claude-opus-4-6";
+
+  if (!apiKey) {
+    throw new Error("API key not configured for direct calls");
+  }
+
+  // Try OpenAI-compatible endpoint
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({ model, messages, stream: true }),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    // Check if it's HTML (WAF block)
+    if (text.includes("<!doctype") || text.includes("<html")) {
+      throw new Error(
+        "AgentRouter API is currently unavailable. Please try again later."
+      );
+    }
+    throw new Error(`API error: ${response.status}`);
+  }
+
+  return parseSSEStream(response, onContent);
+}
+
 export default function ChatApp() {
   const [chats, setChats] = useState<Chat[]>(loadChats);
   const [activeChatId, setActiveChatId] = useState<string | null>(() => {
@@ -121,46 +198,36 @@ export default function ChatApp() {
           content: m.content,
         }));
 
-        const response = await fetch("/api/chat", {
+        let fullContent = "";
+
+        // Try server-side proxy first
+        let response = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ messages: allMessages }),
         });
 
+        // If server proxy fails with firewall error, try direct browser call
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || "Request failed");
-        }
-
-        const reader = response.body?.getReader();
-        if (!reader) throw new Error("No response body");
-
-        const decoder = new TextDecoder();
-        let fullContent = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split("\n");
-
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-            const data = line.slice(6).trim();
-            if (data === "[DONE]") continue;
-
-            try {
-              const parsed = JSON.parse(data);
-              const delta = parsed.choices?.[0]?.delta?.content;
-              if (delta) {
-                fullContent += delta;
-                setStreamingContent(fullContent);
-              }
-            } catch {
-              // skip malformed JSON chunks
-            }
+          let errorData: { error?: string } = {};
+          try {
+            errorData = await response.json();
+          } catch {
+            // ignore parse error
           }
+
+          const isFirewallError =
+            response.status === 502 ||
+            (errorData.error && errorData.error.includes("firewall"));
+
+          if (isFirewallError) {
+            // Direct browser call to AgentRouter (bypasses server-side WAF)
+            fullContent = await directApiCall(allMessages, setStreamingContent);
+          } else {
+            throw new Error(errorData.error || "Request failed");
+          }
+        } else {
+          fullContent = await parseSSEStream(response, setStreamingContent);
         }
 
         const assistantMessage: Message = {

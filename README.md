@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Assistant - ChatGPT Clone
+
+A ChatGPT-like web application powered by **Claude Opus** via [AgentRouter](https://agentrouter.org). Built with Next.js 16, Tailwind CSS, and deployed on Vercel.
+
+![AI Assistant](https://img.shields.io/badge/Model-Claude%20Opus-purple)
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-blue)
+
+## Features
+
+- ChatGPT-like dark theme UI
+- Real-time streaming responses
+- Chat history stored in localStorage
+- Sidebar with conversation management
+- Markdown rendering (code blocks, lists, tables, etc.)
+- Responsive design (mobile & desktop)
+- Powered by AgentRouter API with Claude Opus model
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 20+
+- An [AgentRouter](https://agentrouter.org) API key
+
+### Installation
 
 ```bash
+# Clone the repository
+git clone https://github.com/zakiakaidzan/chatgpt-clone.git
+cd chatgpt-clone
+
+# Install dependencies
+npm install
+
+# Set up environment variables
+cp .env.example .env.local
+# Edit .env.local and add your AgentRouter API key
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment Variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Variable | Description | Default |
+|---|---|---|
+| `AGENTROUTER_API_KEY` | Your AgentRouter API key | Required |
+| `AGENTROUTER_BASE_URL` | AgentRouter API base URL | `https://agentrouter.org/v1` |
+| `AGENTROUTER_MODEL` | AI model to use | `claude-opus-4-6` |
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Push this repo to your GitHub
+2. Go to [vercel.com](https://vercel.com) and import the repo
+3. Add the environment variables in Vercel project settings:
+   - `AGENTROUTER_API_KEY` = your API key
+   - `AGENTROUTER_BASE_URL` = `https://agentrouter.org/v1`
+   - `AGENTROUTER_MODEL` = `claude-opus-4-6`
+4. Deploy!
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router)
+- **Styling**: Tailwind CSS v4
+- **AI Backend**: AgentRouter (OpenAI-compatible API)
+- **Model**: Claude Opus (`claude-opus-4-6`)
+- **Deployment**: Vercel
